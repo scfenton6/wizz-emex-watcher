@@ -1,0 +1,29 @@
+{
+  "url": "https://emexprod-c6t5hv8lbf.dispatcher.hana.ondemand.com/index.html#/yknc5z0vnv1qhs1w849d",
+
+  "poll_seconds": 10,
+  "jitter_seconds": 3,
+
+  "event_type_filter": [],
+  "_comment_event_type_filter": "Substrings matched (case-insensitive) against each event's type / subtype / name / time. Empty = alert on ANY open pilot slot. Narrow to your base or subtype, e.g. [\"rome\"], [\"budapest\"], or a subtype code like [\"WAMDECNTR\"]. Watch watcher.log line 'Open subtype available: ...' to see what exists.",
+
+  "notify_existing_on_start": false,
+  "_comment_notify_existing_on_start": "false = slots already open when the watcher starts are seeded silently; you only get alerted for NEW slots that open afterward. true = also alert for whatever is open at startup.",
+
+  "headless": true,
+
+  "telegram": {
+    "enabled": true,
+    "bot_token": "PASTE_BOTFATHER_TOKEN",
+    "chat_id": "PASTE_YOUR_CHAT_ID"
+  },
+
+  "email": {
+    "enabled": true,
+    "smtp_host": "smtp.gmail.com",
+    "smtp_port": 587,
+    "username": "santiagobox6@gmail.com",
+    "app_password": "PASTE_16_CHAR_GMAIL_APP_PASSWORD",
+    "to": "santiagobox6@gmail.com"
+  }
+}

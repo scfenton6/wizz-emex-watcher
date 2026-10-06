@@ -1,0 +1,15 @@
+[Unit]
+Description=Wizz EMEX pilot-slot watcher
+After=network-online.target
+Wants=network-online.target
+
+[Service]
+Type=simple
+User=emex
+WorkingDirectory=/opt/emex-watcher
+ExecStart=/usr/bin/python3 /opt/emex-watcher/watcher_lite.py
+Restart=always
+RestartSec=10
+
+[Install]
+WantedBy=multi-user.target
