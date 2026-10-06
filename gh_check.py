@@ -3,6 +3,7 @@ import os
 import re
 import smtplib
 import sys
+import urllib.error
 import urllib.parse
 import urllib.request
 from datetime import datetime, timezone
@@ -16,6 +17,11 @@ STATE_PATH = ROOT / "state.json"
 ODATA_PATH = "/sf_bcs/odata/v2/"
 EVENT_ENTITY = "cust_REC_EMEX_Event"
 USER_AGENT = "Mozilla/5.0 (compatible; emex-watcher/1.0)"
+
+# When set (Cloud Run), state lives in gs://$STATE_BUCKET/$STATE_OBJECT instead of state.json.
+STATE_BUCKET = os.environ.get("STATE_BUCKET")
+STATE_OBJECT = os.environ.get("STATE_OBJECT", "state.json")
+METADATA_TOKEN_URL = "http://metadata.google.internal/computeMetadata/v1/instance/service-accounts/default/token"
 
 
 def log(msg):
@@ -73,6 +79,40 @@ def notify(url, events):
     text = "\n".join(lines)
     send_telegram(text)
     send_email("Wizz EMEX: open pilot spot!", text)
+
+
+def gcs_token():
+    req = urllib.request.Request(METADATA_TOKEN_URL, headers={"Metadata-Flavor": "Google"})
+    with urllib.request.urlopen(req, timeout=10) as resp:
+        return json.loads(resp.read().decode("utf-8"))["access_token"]
+
+
+def read_state_text():
+    if not STATE_BUCKET:
+        return STATE_PATH.read_text(encoding="utf-8") if STATE_PATH.exists() else None
+    url = (f"https://storage.googleapis.com/storage/v1/b/{STATE_BUCKET}/o/"
+           f"{urllib.parse.quote(STATE_OBJECT, safe='')}?alt=media")
+    req = urllib.request.Request(url, headers={"Authorization": f"Bearer {gcs_token()}"})
+    try:
+        with urllib.request.urlopen(req, timeout=15) as resp:
+            return resp.read().decode("utf-8")
+    except urllib.error.HTTPError as exc:
+        if exc.code == 404:
+            return None
+        raise
+
+
+def write_state_text(text):
+    if not STATE_BUCKET:
+        STATE_PATH.write_text(text, encoding="utf-8")
+        return
+    url = (f"https://storage.googleapis.com/upload/storage/v1/b/{STATE_BUCKET}/o?"
+           + urllib.parse.urlencode({"uploadType": "media", "name": STATE_OBJECT}))
+    req = urllib.request.Request(url, data=text.encode("utf-8"), method="POST", headers={
+        "Authorization": f"Bearer {gcs_token()}",
+        "Content-Type": "application/json",
+    })
+    urllib.request.urlopen(req, timeout=15).read()
 
 
 def parse_odata_date(value):
@@ -164,9 +204,10 @@ def main():
     log(f"{len(events)} events, {len(open_matches)} open-matching: {sorted(current) or '[]'}")
 
     state = {}
-    if STATE_PATH.exists():
+    raw_state = read_state_text()
+    if raw_state:
         try:
-            state = json.loads(STATE_PATH.read_text(encoding="utf-8"))
+            state = json.loads(raw_state)
         except json.JSONDecodeError:
             state = {}
     seeded = state.get("seeded", False)
@@ -183,10 +224,9 @@ def main():
         else:
             log("No new openings.")
 
-    STATE_PATH.write_text(
+    write_state_text(
         json.dumps({"seeded": True, "open": sorted(current),
-                    "updated": datetime.now(timezone.utc).isoformat()}, indent=2),
-        encoding="utf-8",
+                    "updated": datetime.now(timezone.utc).isoformat()}, indent=2)
     )
 
 

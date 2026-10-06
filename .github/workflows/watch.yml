@@ -1,9 +1,7 @@
 name: EMEX pilot-slot watcher
 
+# Scheduled checks now run on Google Cloud (see cloud/deploy.sh); this is manual-only.
 on:
-  schedule:
-    # Every 5 min, offset off the :00/:30 congestion waves so runs dispatch sooner.
-    - cron: "2,7,12,17,22,27,32,37,42,47,52,57 * * * *"
   workflow_dispatch:
 
 concurrency:
