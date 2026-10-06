@@ -1,5 +1,5 @@
 {
   "url": "https://emexprod-c6t5hv8lbf.dispatcher.hana.ondemand.com/index.html#/yknc5z0vnv1qhs1w849d",
-  "event_type_filter": ["WAM CDT", "WAM CADET"],
+  "event_type_filter": ["WAM"],
   "notify_existing_on_start": false
 }
