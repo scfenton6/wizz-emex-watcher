@@ -30,13 +30,10 @@ if ! gcloud iam service-accounts describe "$SA" --project "$PROJECT" >/dev/null 
   gcloud iam service-accounts create "$SA_NAME" --project "$PROJECT" --display-name "EMEX watcher"
 fi
 
-# State bucket, seeded from the repo's state.json so the switch-over doesn't re-alert.
+# State bucket. gh_check.py creates state.json in it on the first run.
 if ! gcloud storage buckets describe "gs://$BUCKET" --project "$PROJECT" >/dev/null 2>&1; then
   gcloud storage buckets create "gs://$BUCKET" --project "$PROJECT" --location "$REGION" \
     --uniform-bucket-level-access
-fi
-if ! gcloud storage objects describe "gs://$BUCKET/state.json" >/dev/null 2>&1; then
-  gcloud storage cp "$ROOT/state.json" "gs://$BUCKET/state.json"
 fi
 gcloud storage buckets add-iam-policy-binding "gs://$BUCKET" \
   --member "serviceAccount:$SA" --role roles/storage.objectUser >/dev/null

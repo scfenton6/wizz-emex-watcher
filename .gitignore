@@ -1,6 +1,4 @@
-config.json
-.profile/
-*.log
 __pycache__/
 .venv/
 .idea/
+.profile/
