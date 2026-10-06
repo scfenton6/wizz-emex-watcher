@@ -72,6 +72,19 @@ python gh_check.py
 Without `STATE_BUCKET` set it uses a local `state.json`; set
 `TELEGRAM_BOT_TOKEN` / `TELEGRAM_CHAT_ID` to send alerts.
 
+## Tests
+
+```bash
+python -m unittest discover tests
+```
+
+Replays real portal events (`tests/events_fixture.json`, a snapshot of every
+cadet event across bases plus a sample of others) through `gh_check.main()` with
+alerts stubbed out — nothing is sent. Checks that every real Malta cadet event
+alerts when it opens, other bases/roles don't, an open slot alerts only once,
+reopened slots alert again, and past events are ignored. Uses the real
+`cron_config.json`, so run it after changing the filter.
+
 ## How the check works
 
 `gh_check.py` calls the portal's public OData API directly (no login):
