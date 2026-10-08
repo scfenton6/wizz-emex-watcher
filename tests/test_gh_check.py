@@ -8,6 +8,7 @@ of these rows to simulate a slot opening, then check whether an alert fires.
 """
 import copy
 import json
+import re
 import tempfile
 import unittest
 from datetime import datetime, timedelta, timezone
@@ -18,6 +19,7 @@ import gh_check
 
 FIXTURE = json.loads((Path(__file__).parent / "events_fixture.json").read_text(encoding="utf-8"))
 MALTA_CADET_SUBTYPES = {"WAMFONTRCL", "WAMFOA320TRCL"}
+HUNGARY_CADET_SUBTYPES = {"WAHFONTRC", "WAHFOA320TRCL"}
 REAL_NOTIFY = gh_check.notify
 
 
@@ -41,6 +43,10 @@ def make_full(row):
 
 def is_malta_cadet(row):
     return row["cust_EMEX_pilotEventSubtype"] in MALTA_CADET_SUBTYPES
+
+
+def is_hungary_cadet(row):
+    return row["cust_EMEX_pilotEventSubtype"] in HUNGARY_CADET_SUBTYPES
 
 
 class WatcherReplay(unittest.TestCase):
@@ -79,14 +85,39 @@ class WatcherReplay(unittest.TestCase):
         expected = {FIXTURE[i]["externalCode"] for i in malta}
         self.assertEqual(expected - alerted, set(), "Malta cadet events that would NOT alert")
 
+    def test_every_real_hungary_cadet_event_triggers_when_opened(self):
+        rows = self.baseline()
+        self.run_with(rows)
+        hungary = [i for i, r in enumerate(FIXTURE) if is_hungary_cadet(r)]
+        self.assertGreater(len(hungary), 100)
+        for i in hungary:
+            rows[i] = make_open(FIXTURE[i])
+        alerted = self.run_with(rows)
+        expected = {FIXTURE[i]["externalCode"] for i in hungary}
+        self.assertEqual(expected - alerted, set(), "Hungary cadet events that would NOT alert")
+
+    def test_ntr_and_not_type_rated_names_trigger(self):
+        row = next(r for r in FIXTURE if is_hungary_cadet(r))
+        self.run_with(self.baseline())
+        for name in ["01 JAN 2027 WAH NTR CADET BUDAPEST",
+                     "01 JAN 2027 WAM NOT TYPE RATED CADET MALTA"]:
+            opened = make_open(row)
+            opened["externalCode"] = name
+            opened["externalName"] = name
+            opened["cust_EMEX_pilotEventSubtype"] = ""
+            rows = [make_full(r) for r in FIXTURE] + [opened]
+            self.assertEqual(self.run_with(rows), {name})
+
     def test_other_bases_and_non_cadet_events_do_not_trigger(self):
         rows = self.baseline()
         self.run_with(rows)
-        # Open everything except Malta cadet subtypes. Joint "WAH/WAM ... CDT ROME"
-        # sessions legitimately match, so exclude anything mentioning WAM.
+        # Open everything except Malta/Hungary cadet subtypes. Some events from
+        # other subtypes are named "WAH/WAM ... CDT" (joint Rome sessions, a
+        # mislabelled Abu Dhabi one) and legitimately match, so exclude those.
         others = [i for i, r in enumerate(FIXTURE)
-                  if not is_malta_cadet(r) and "wam" not in gh_check.normalize(r)["haystack"]]
-        self.assertGreater(len(others), 300)
+                  if not (is_malta_cadet(r) or is_hungary_cadet(r))
+                  and not re.search(r"wa[mh].*c(a)?de?t", r["externalName"].lower())]
+        self.assertGreater(len(others), 250)
         for i in others:
             rows[i] = make_open(FIXTURE[i])
         self.assertEqual(self.run_with(rows), set())
